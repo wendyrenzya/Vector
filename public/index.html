@@ -3,60 +3,99 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vector</title>
-  <meta name="description" content="Ubah gambar jadi vektor SVG dan PDF langsung di browser.">
+  <title>Imaji | Hapus background dan ubah gambar jadi vektor</title>
+  <meta name="description" content="Hapus background foto dan ubah gambar jadi vektor SVG dan PDF langsung di browser. Gambar tidak diunggah.">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header>
-    <h1>Vector</h1>
-    <p>Ubah logo, ikon, dan ilustrasi jadi SVG &amp; PDF yang scalable. Diproses di browser, gambar tidak diunggah.</p>
+    <h1>Imaji</h1>
+    <p>Hapus background dan ubah gambar jadi vektor SVG &amp; PDF. Diproses di perangkatmu, gambar tidak diunggah.</p>
   </header>
   <main>
     <label id="drop" aria-label="Unggah gambar">
-      <span>Seret gambar PNG/JPG ke sini atau klik untuk memilih</span>
-      <input id="file" type="file" accept="image/png,image/jpeg" hidden>
+      <span>Seret gambar PNG/JPG/WebP ke sini atau klik untuk memilih</span>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </label>
     <p id="info"></p>
-    <section id="tools" hidden>
-      <label>Mode
-        <select id="mode">
-          <option value="color">Warna</option>
-          <option value="bw">Hitam-putih (1 warna)</option>
-        </select>
-      </label>
-      <label data-mode="color">Jumlah warna <output id="o-colors">16</output>
-        <input id="colors" type="range" min="2" max="32" value="16">
-      </label>
-      <label data-mode="bw" hidden>Ambang hitam-putih <output id="o-threshold">128</output>
-        <input id="threshold" type="range" min="1" max="254" value="128">
-      </label>
-      <label>Filter bintik <output id="o-speckle">4</output>
-        <input id="speckle" type="range" min="0" max="16" value="4">
-      </label>
-      <label data-mode="color">Kehalusan kurva <output id="o-smooth">0</output>
-        <input id="smooth" type="range" min="0" max="30" value="0">
-      </label>
-      <p id="status" role="status"></p>
-    </section>
-    <div id="result" hidden>
+    <nav id="tabs" class="bar" hidden>
+      <button type="button" data-tab="bgtab" aria-pressed="true">Hapus background</button>
+      <button type="button" data-tab="vectab" aria-pressed="false">Jadikan vektor</button>
+    </nav>
+
+    <section id="bgtab" hidden>
       <div class="bar">
-        <button id="zout" type="button" aria-label="Perkecil">−</button>
-        <output id="zlevel">100%</output>
-        <button id="zin" type="button" aria-label="Perbesar">+</button>
-        <button id="zfit" type="button">Fit</button>
-        <button id="dl" type="button" disabled>Unduh SVG</button>
-        <button id="dlpdf" type="button" disabled>Unduh PDF</button>
+        <button id="bgrun" type="button">Hapus background</button>
+        <label class="inline">Latar
+          <select id="bgfill">
+            <option value="">Transparan</option>
+            <option value="#ffffff">Putih</option>
+            <option value="#000000">Hitam</option>
+            <option value="custom">Warna lain</option>
+          </select>
+        </label>
+        <input id="bgcolor" type="color" value="#2f80ed" aria-label="Warna latar" hidden>
       </div>
-      <div class="panes">
-        <div class="pane"><span class="tag">Asli</span><canvas id="preview"></canvas></div>
-        <div class="pane"><span class="tag">Vektor</span><img id="out" alt="Hasil vektor"></div>
+      <div class="bar" id="brushbar" hidden>
+        <label class="inline">Kuas
+          <select id="brush">
+            <option value="">Mati</option>
+            <option value="erase">Hapus</option>
+            <option value="restore">Pulihkan</option>
+          </select>
+        </label>
+        <label class="inline">Ukuran <input id="bsize" type="range" min="4" max="160" value="40"></label>
+        <button id="bgundo" type="button" disabled>Urungkan</button>
       </div>
-    </div>
+      <p id="bgstatus" role="status"></p>
+      <div class="pane solo"><canvas id="cut"></canvas></div>
+      <div class="bar">
+        <button id="bgdl" type="button" disabled>Unduh PNG</button>
+        <button id="tovec" type="button" disabled>Jadikan vektor</button>
+      </div>
+    </section>
+
+    <section id="vectab" hidden>
+      <section id="tools">
+        <label>Mode
+          <select id="mode">
+            <option value="color">Warna</option>
+            <option value="bw">Hitam-putih (1 warna)</option>
+          </select>
+        </label>
+        <label data-mode="color">Jumlah warna <output id="o-colors">16</output>
+          <input id="colors" type="range" min="2" max="32" value="16">
+        </label>
+        <label data-mode="bw" hidden>Ambang hitam-putih <output id="o-threshold">128</output>
+          <input id="threshold" type="range" min="1" max="254" value="128">
+        </label>
+        <label>Filter bintik <output id="o-speckle">4</output>
+          <input id="speckle" type="range" min="0" max="16" value="4">
+        </label>
+        <label data-mode="color">Kehalusan kurva <output id="o-smooth">0</output>
+          <input id="smooth" type="range" min="0" max="30" value="0">
+        </label>
+        <p id="status" role="status"></p>
+      </section>
+      <div id="result">
+        <div class="bar">
+          <button id="zout" type="button" aria-label="Perkecil">−</button>
+          <output id="zlevel">100%</output>
+          <button id="zin" type="button" aria-label="Perbesar">+</button>
+          <button id="zfit" type="button">Fit</button>
+          <button id="dl" type="button" disabled>Unduh SVG</button>
+          <button id="dlpdf" type="button" disabled>Unduh PDF</button>
+        </div>
+        <div class="panes">
+          <div class="pane"><span class="tag">Asli</span><canvas id="preview"></canvas></div>
+          <div class="pane"><span class="tag">Vektor</span><img id="out" alt="Hasil vektor"></div>
+        </div>
+      </div>
+    </section>
   </main>
   <script type="module" src="/app.js"></script>
   <footer>
-    <p>Cocok untuk logo, ikon, dan ilustrasi flat. Kurang cocok untuk foto.</p>
+    <p>Imaji oleh Kanino. Hapus background cocok untuk foto produk, orang, dan hewan. Vektor paling bagus untuk logo, ikon, dan ilustrasi flat.</p>
   </footer>
 </body>
 </html>

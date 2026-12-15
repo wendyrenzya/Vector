@@ -1,23 +1,23 @@
-# Vector
+# Imaji
 
-Konversi gambar raster (PNG/JPG) ke vektor SVG dan PDF, sepenuhnya di browser.
-Live di https://vector.qilo.one
+Hapus background dan ubah gambar jadi vektor SVG dan PDF, langsung di perangkat pengguna.
+Produk Kanino. Web: https://imaji.kanino.dev
 
-## Stack
-- Cloudflare Workers (static assets)
-- VTracer (WASM, MIT) untuk mode warna
-- Potrace (WASM, GPL) untuk mode hitam-putih
-- svg2pdf.js + jsPDF (MIT) untuk ekspor PDF
+## Web (folder `public/`, `src/`)
+- Cloudflare Worker + static assets (`wrangler.toml`, worker `imaji`)
+- Hapus background: BiRefNet lite (MIT) lewat Transformers.js, model diunduh sekali dari Hugging Face
+- Vektor: VTracer (WASM, MIT), mode warna dan hitam-putih
+- Ekspor PDF: svg2pdf.js + jsPDF (MIT)
+- Pustaka di `/vendor/` diambil worker dari jsDelivr (versi dikunci di `src/worker.js`)
 
-## Dev
 ```
 npm install
 npm run dev
 ```
 
 ## Deploy
-Push ke `main` menjalankan `.github/workflows/deploy.yml` (npm ci + wrangler deploy ke vector.qilo.one).
-Secret repo yang dibutuhkan: `CLOUDFLARE_API_TOKEN` dan `CLOUDFLARE_ACCOUNT_ID`.
+Push ke `main` menjalankan `.github/workflows/deploy.yml` (wrangler deploy ke imaji.kanino.dev).
+Butuh secret repo `CLOUDFLARE_API_TOKEN` dan `CLOUDFLARE_ACCOUNT_ID`; tanpa itu langkah deploy dilewati.
 
 ## Lisensi
-GPL-2.0 (karena memakai Potrace lewat esm-potrace-wasm, berlisensi GPL-2.0). Lihat file LICENSE.
+Lihat file LICENSE.

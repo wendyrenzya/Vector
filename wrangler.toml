@@ -1,9 +1,11 @@
-name = "vector"
+name = "imaji"
+main = "src/worker.js"
 compatibility_date = "2026-10-01"
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
 
 [[routes]]
-pattern = "vector.qilo.one"
+pattern = "imaji.kanino.dev"
 custom_domain = true

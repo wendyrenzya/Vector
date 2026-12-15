@@ -1,22 +1,21 @@
 import { createVTracer } from "/vendor/vtracer/index.js";
-import { potrace, init as initPotrace } from "/vendor/potrace/index.js";
+import { segment } from "/bg.js";
 
 const MAX_SIDE = 2048;
 const MIN_SIDE = 600; // gambar lebih kecil dari ini diperbesar dulu supaya kurvanya halus
 const UPSCALE_TO = 800;
 const MAX_UPSCALE = 4;
 const MAX_ZOOM = 16;
-const ACCEPT = ["image/png", "image/jpeg"];
+const ACCEPT = ["image/png", "image/jpeg", "image/webp"];
 
 const drop = document.getElementById("drop");
 const input = document.getElementById("file");
 const preview = document.getElementById("preview");
 const info = document.getElementById("info");
-const tools = document.getElementById("tools");
-const result = document.getElementById("result");
+const tabs = document.getElementById("tabs");
 const out = document.getElementById("out");
 const status = document.getElementById("status");
-const panes = [...document.querySelectorAll(".pane")];
+const panes = [...document.querySelectorAll(".panes .pane")];
 const zlevel = document.getElementById("zlevel");
 const dl = document.getElementById("dl");
 const dlPdf = document.getElementById("dlpdf");
@@ -29,11 +28,10 @@ const sliders = {
 };
 
 const tracer = createVTracer();
-const potraceReady = initPotrace();
 let runId = 0;
 let timer = 0;
 let lastSvg = "";
-let baseName = "vector";
+let baseName = "imaji";
 const view = { s: 1, x: 0, y: 0 };
 
 // Hitung ukuran akhir: sisi panjang dibatasi MAX_SIDE, rasio dijaga.
@@ -44,7 +42,7 @@ export function fitSize(w, h, max = MAX_SIDE) {
   return { w: Math.round(w * k), h: Math.round(h * k), scaled: true };
 }
 
-// Hanya untuk mode B/W: gambar kecil diperbesar dulu supaya kurva Potrace halus.
+// Hanya untuk mode B/W: gambar kecil diperbesar dulu supaya kurvanya halus.
 // Mode warna tidak diperbesar, karena penghalusan membuat pita gradasi di tepi
 // bentuk yang membengkakkan jumlah path.
 function upscaleFactor(w, h) {
@@ -67,7 +65,7 @@ function bwPixels() {
 
 async function load(file) {
   if (!ACCEPT.includes(file.type)) {
-    info.textContent = "Format tidak didukung. Gunakan PNG atau JPG.";
+    info.textContent = "Format tidak didukung. Gunakan PNG, JPG, atau WebP.";
     return;
   }
   const bmp = await createImageBitmap(file);
@@ -80,16 +78,25 @@ async function load(file) {
   g.drawImage(bmp, 0, 0, size.w, size.h);
   bmp.close();
 
-  preview.width = size.w;
-  preview.height = size.h;
-  preview.getContext("2d").drawImage(canvas, 0, 0);
-  tools.hidden = false;
-  result.hidden = false;
   info.textContent = size.scaled
     ? `${file.name}: diperkecil ke ${size.w}×${size.h}px`
     : `${file.name}: ${size.w}×${size.h}px`;
-  baseName = file.name.replace(/\.[^.]+$/, "") || "vector";
-  for (const p of panes) p.style.aspectRatio = `${size.w} / ${size.h}`;
+  baseName = file.name.replace(/\.[^.]+$/, "") || "imaji";
+  tabs.hidden = false;
+  setBgSource(canvas);
+  setVecSource(canvas);
+  showTab("bgtab");
+}
+
+// Sumber untuk tab vektor: gambar asli, atau hasil hapus background.
+function setVecSource(canvas) {
+  const { width: w, height: h } = canvas;
+  preview.width = w;
+  preview.height = h;
+  const g = preview.getContext("2d");
+  g.clearRect(0, 0, w, h);
+  g.drawImage(canvas, 0, 0);
+  for (const p of panes) p.style.aspectRatio = `${w} / ${h}`;
   lastSvg = "";
   dl.disabled = dlPdf.disabled = true;
   view.s = 1;
@@ -98,7 +105,7 @@ async function load(file) {
   schedule(0);
 }
 
-// Samakan SVG kedua engine: buang DOCTYPE, width/height = ukuran gambar asli,
+// Rapikan SVG VTracer: buang DOCTYPE, width/height = ukuran gambar asli,
 // viewBox = ruang koordinat hasil trace (beda kalau gambar diperbesar dulu).
 // VTracer tidak menulis viewBox sama sekali, tanpanya SVG tidak ikut skala.
 function finalizeSvg(svg, tw, th, w, h) {
@@ -152,7 +159,7 @@ function schedule(delay = 300) {
   timer = setTimeout(trace, delay);
 }
 
-// Potrace tidak punya ambang sendiri: ubah ke hitam/putih dulu.
+// Ubah ke hitam/putih dulu dengan ambang dari slider.
 // Piksel transparan dianggap putih.
 function binarize(id, threshold) {
   const d = id.data;
@@ -181,13 +188,10 @@ async function trace() {
   try {
     let svg;
     if (bw) {
-      await potraceReady;
-      svg = await potrace(binarize(imgData, values.threshold), {
-        extractcolors: false,
-        turdsize: values.speckle * values.speckle, // slider = sisi bintik, turdsize = luas
-        alphamax: 1,
-        opticurve: 1,
-        opttolerance: 0.2,
+      svg = await tracer.convertPixels(binarize(imgData, values.threshold).data, imgData.width, imgData.height, {
+        preset: "bw",
+        binaryThreshold: 128, // gambar sudah hitam/putih murni dari binarize()
+        filterSpeckle: values.speckle * k,
       });
     } else {
       svg = await tracer.convertPixels(imgData.data, width, height, {
@@ -323,4 +327,168 @@ drop.addEventListener("drop", (e) => {
   e.preventDefault();
   drop.classList.remove("over");
   pick(e.dataTransfer.files);
+});
+
+// ---------- Tab ----------
+function showTab(id) {
+  for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.tab === id));
+  for (const s of ["bgtab", "vectab"]) document.getElementById(s).hidden = s !== id;
+  if (id === "vectab") applyView();
+}
+tabs.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) showTab(b.dataset.tab);
+});
+
+// ---------- Hapus background ----------
+const cut = document.getElementById("cut");
+const bgrun = document.getElementById("bgrun");
+const bgstatus = document.getElementById("bgstatus");
+const bgfill = document.getElementById("bgfill");
+const bgcolor = document.getElementById("bgcolor");
+const brushbar = document.getElementById("brushbar");
+const brush = document.getElementById("brush");
+const bsize = document.getElementById("bsize");
+const bgundo = document.getElementById("bgundo");
+const bgdl = document.getElementById("bgdl");
+const tovec = document.getElementById("tovec");
+let orig; // canvas gambar asli
+let mask; // 1 byte per piksel, 255 = objek, 0 = latar
+let undo = [];
+let frame = 0;
+
+function setBgSource(canvas) {
+  orig = canvas;
+  mask = null;
+  undo = [];
+  cut.width = canvas.width;
+  cut.height = canvas.height;
+  cut.getContext("2d").drawImage(canvas, 0, 0);
+  brushbar.hidden = true;
+  brush.value = "";
+  cut.parentElement.classList.remove("painting");
+  bgdl.disabled = tovec.disabled = bgundo.disabled = true;
+  bgrun.disabled = false;
+  bgstatus.textContent = "";
+}
+
+// Objek tanpa latar (latar transparan).
+function cutout() {
+  const { width: w, height: h } = orig;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  g.drawImage(orig, 0, 0);
+  const id = g.getImageData(0, 0, w, h);
+  for (let i = 0; i < mask.length; i++) id.data[i * 4 + 3] = (id.data[i * 4 + 3] * mask[i]) / 255;
+  g.putImageData(id, 0, 0);
+  return c;
+}
+
+function withFill(c) {
+  const fill = bgfill.value === "custom" ? bgcolor.value : bgfill.value;
+  if (!fill) return c;
+  const o = document.createElement("canvas");
+  o.width = c.width;
+  o.height = c.height;
+  const g = o.getContext("2d");
+  g.fillStyle = fill;
+  g.fillRect(0, 0, o.width, o.height);
+  g.drawImage(c, 0, 0);
+  return o;
+}
+
+function render() {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => {
+    const g = cut.getContext("2d");
+    g.clearRect(0, 0, cut.width, cut.height);
+    g.drawImage(withFill(cutout()), 0, 0);
+  });
+}
+
+bgrun.addEventListener("click", async () => {
+  bgrun.disabled = true;
+  try {
+    const m = await segment(orig, (s) => { bgstatus.textContent = s; });
+    mask = Uint8ClampedArray.from(m);
+    undo = [];
+    render();
+    brushbar.hidden = false;
+    bgdl.disabled = tovec.disabled = false;
+    bgstatus.textContent = "Selesai. Rapikan dengan kuas kalau ada bagian yang meleset.";
+  } catch (e) {
+    bgstatus.textContent = `Gagal: ${e.message}`;
+    bgrun.disabled = false;
+  }
+});
+
+bgfill.addEventListener("change", () => {
+  bgcolor.hidden = bgfill.value !== "custom";
+  if (mask) render();
+});
+bgcolor.addEventListener("input", () => mask && render());
+brush.addEventListener("change", () => cut.parentElement.classList.toggle("painting", !!brush.value));
+
+// Kuas: ukuran slider dalam px layar, dikonversi ke px gambar.
+function paint(x0, y0, x1, y1, r, v) {
+  const w = cut.width;
+  const h = cut.height;
+  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (r / 2)));
+  for (let s = 0; s <= steps; s++) {
+    const cx = x0 + ((x1 - x0) * s) / steps;
+    const cy = y0 + ((y1 - y0) * s) / steps;
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) mask[y * w + x] = v;
+      }
+    }
+  }
+}
+
+let last = null;
+function toImage(e) {
+  const rect = cut.getBoundingClientRect();
+  const k = cut.width / rect.width;
+  return { x: (e.clientX - rect.left) * k, y: (e.clientY - rect.top) * k, r: (Number(bsize.value) / 2) * k };
+}
+cut.addEventListener("pointerdown", (e) => {
+  if (!brush.value || !mask) return;
+  cut.setPointerCapture(e.pointerId);
+  undo.push(mask.slice());
+  if (undo.length > 20) undo.shift();
+  bgundo.disabled = false;
+  last = toImage(e);
+  paint(last.x, last.y, last.x, last.y, last.r, brush.value === "erase" ? 0 : 255);
+  render();
+});
+cut.addEventListener("pointermove", (e) => {
+  if (!last) return;
+  const p = toImage(e);
+  paint(last.x, last.y, p.x, p.y, p.r, brush.value === "erase" ? 0 : 255);
+  last = p;
+  render();
+});
+for (const ev of ["pointerup", "pointercancel"]) cut.addEventListener(ev, () => { last = null; });
+bgundo.addEventListener("click", () => {
+  if (!undo.length) return;
+  mask = undo.pop();
+  bgundo.disabled = !undo.length;
+  render();
+});
+
+bgdl.addEventListener("click", () => {
+  withFill(cutout()).toBlob((blob) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${baseName}-imaji.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, "image/png");
+});
+
+tovec.addEventListener("click", () => {
+  setVecSource(withFill(cutout()));
+  showTab("vectab");
 });

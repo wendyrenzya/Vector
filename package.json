@@ -1,20 +1,13 @@
 {
-  "name": "vector",
-  "version": "0.1.0",
+  "name": "imaji",
+  "version": "0.2.0",
   "private": true,
-  "description": "Image to vector (SVG/PDF) converter, runs fully in the browser",
+  "description": "Imaji: hapus background dan ubah gambar jadi vektor (SVG/PDF), diproses di browser",
   "scripts": {
-    "postinstall": "node scripts/vendor.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4"
-  },
-  "dependencies": {
-    "esm-potrace-wasm": "^0.5.1",
-    "jspdf": "^4.2.1",
-    "svg2pdf.js": "^2.8.1",
-    "vtracer-browser": "^0.0.3"
   }
 }
