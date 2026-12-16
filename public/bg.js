@@ -5,10 +5,20 @@ const MODEL = "onnx-community/BiRefNet_lite-ONNX";
 
 let modelP;
 
+// Model fp16 di WebGPU butuh fitur shader-f16; tanpa itu jalankan di CPU (wasm).
+async function hasGpuFp16() {
+  try {
+    const adapter = await navigator.gpu?.requestAdapter();
+    return !!adapter?.features.has("shader-f16");
+  } catch {
+    return false;
+  }
+}
+
 function loadModel(onProgress) {
   modelP ??= (async () => {
     const { AutoModel, AutoProcessor, RawImage } = await import(TRANSFORMERS);
-    const device = "gpu" in navigator ? "webgpu" : "wasm";
+    const device = (await hasGpuFp16()) ? "webgpu" : "wasm";
     const model = await AutoModel.from_pretrained(MODEL, {
       dtype: "fp16",
       device,
