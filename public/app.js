@@ -86,6 +86,9 @@ async function load(file) {
   setBgSource(canvas);
   setVecSource(canvas);
   showTab("bgtab");
+  drop.classList.add("small");
+  drop.querySelector("span").textContent = "Ganti gambar";
+  cut.scrollIntoView({ behavior: "smooth", block: "center" });
   removeBg();
 }
 
