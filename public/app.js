@@ -327,6 +327,10 @@ function pick(files) {
 }
 
 input.addEventListener("change", () => pick(input.files));
+document.getElementById("sample").addEventListener("click", async () => {
+  const blob = await (await fetch("/contoh.png")).blob();
+  pick([new File([blob], "contoh.png", { type: "image/png" })]);
+});
 drop.addEventListener("dragover", (e) => {
   e.preventDefault();
   drop.classList.add("over");
