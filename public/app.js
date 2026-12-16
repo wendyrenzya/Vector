@@ -86,6 +86,7 @@ async function load(file) {
   setBgSource(canvas);
   setVecSource(canvas);
   showTab("bgtab");
+  removeBg();
 }
 
 // Sumber untuk tab vektor: gambar asli, atau hasil hapus background.
@@ -364,8 +365,13 @@ let orig; // canvas gambar asli
 let mask; // 1 byte per piksel, 255 = objek, 0 = latar
 let undo = [];
 let frame = 0;
+let bgJob = 0;
+const cutPane = cut.parentElement;
 
 function setBgSource(canvas) {
+  bgJob++;
+  cancelAnimationFrame(frame);
+  cutPane.classList.remove("busy");
   orig = canvas;
   mask = null;
   undo = [];
@@ -374,9 +380,9 @@ function setBgSource(canvas) {
   cut.getContext("2d").drawImage(canvas, 0, 0);
   brushbar.hidden = true;
   brush.value = "";
-  cut.parentElement.classList.remove("painting");
+  cutPane.classList.remove("painting");
+  bgrun.hidden = true;
   bgdl.disabled = tovec.disabled = bgundo.disabled = true;
-  bgrun.disabled = false;
   bgstatus.textContent = "";
 }
 
@@ -416,28 +422,65 @@ function render() {
   });
 }
 
-bgrun.addEventListener("click", async () => {
-  bgrun.disabled = true;
+// Animasi ala remove.bg: garis menyapu dari kiri ke kanan, di belakangnya latar
+// langsung hilang dan terisi kotak-kotak transparan (latar .pane).
+function reveal(done) {
+  const g = cut.getContext("2d");
+  const { width: w, height: h } = cut;
+  const t0 = performance.now();
+  const ms = 1100;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / ms);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+    const x = Math.round(e * (w + 40)) - 20;
+    g.clearRect(0, 0, w, h);
+    g.drawImage(done, 0, 0);
+    if (x < w) g.drawImage(orig, Math.max(0, x), 0, w - Math.max(0, x), h, Math.max(0, x), 0, w - Math.max(0, x), h);
+    if (t < 1) {
+      const lw = Math.max(2, w / 300);
+      const glow = g.createLinearGradient(x - lw * 12, 0, x + lw * 2, 0);
+      glow.addColorStop(0, "rgba(255,255,255,0)");
+      glow.addColorStop(1, "rgba(255,255,255,.55)");
+      g.fillStyle = glow;
+      g.fillRect(x - lw * 12, 0, lw * 14, h);
+      g.fillStyle = "#fff";
+      g.fillRect(x - lw / 2, 0, lw, h);
+      frame = requestAnimationFrame(step);
+    }
+  };
+  frame = requestAnimationFrame(step);
+}
+
+async function removeBg() {
+  const job = bgJob;
+  bgrun.hidden = true;
+  cutPane.classList.add("busy");
+  bgstatus.textContent = "Menyiapkan…";
   try {
-    const m = await segment(orig, (s) => { bgstatus.textContent = s; });
+    const m = await segment(orig, (s) => { if (job === bgJob) bgstatus.textContent = s; });
+    if (job !== bgJob) return;
     mask = Uint8ClampedArray.from(m);
     undo = [];
-    render();
+    cutPane.classList.remove("busy");
+    reveal(withFill(cutout()));
     brushbar.hidden = false;
     bgdl.disabled = tovec.disabled = false;
     bgstatus.textContent = "Selesai. Rapikan dengan kuas kalau ada bagian yang meleset.";
   } catch (e) {
+    if (job !== bgJob) return;
+    cutPane.classList.remove("busy");
     bgstatus.textContent = `Gagal: ${e.message}`;
-    bgrun.disabled = false;
+    bgrun.hidden = false;
   }
-});
+}
+bgrun.addEventListener("click", removeBg);
 
 bgfill.addEventListener("change", () => {
   bgcolor.hidden = bgfill.value !== "custom";
   if (mask) render();
 });
 bgcolor.addEventListener("input", () => mask && render());
-brush.addEventListener("change", () => cut.parentElement.classList.toggle("painting", !!brush.value));
+brush.addEventListener("change", () => cutPane.classList.toggle("painting", !!brush.value));
 
 // Kuas: ukuran slider dalam px layar, dikonversi ke px gambar.
 function paint(x0, y0, x1, y1, r, v) {

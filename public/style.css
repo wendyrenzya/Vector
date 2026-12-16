@@ -38,6 +38,18 @@ header p, footer p { margin: 0; color: var(--muted); }
 #tabs button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .pane.solo { cursor: default; touch-action: pan-y; }
 .pane.solo.painting { cursor: crosshair; touch-action: none; }
+/* Saat model bekerja: gambar sedikit redup dan pita cahaya menyapu turun. */
+.pane.solo.busy canvas { filter: saturate(.6) brightness(.92); transition: filter .3s; }
+.pane.solo.busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,.45) 50%, transparent 100%) 0 0 / 100% 40% no-repeat;
+  animation: scan 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes scan { from { background-position: 0 -60%; } to { background-position: 0 160%; } }
+@media (prefers-reduced-motion: reduce) { .pane.solo.busy::after { animation: none; background: rgba(255,255,255,.2); } }
 #bgstatus { margin: 0; color: var(--muted); font-size: 14px; min-height: 1.5em; }
 #tools label { display: grid; gap: 4px; font-size: 14px; }
 #tools [hidden] { display: none; }

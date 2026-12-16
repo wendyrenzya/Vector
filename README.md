@@ -5,7 +5,7 @@ Produk Kanino. Web: https://imaji.kanino.dev
 
 ## Web (folder `public/`, `src/`)
 - Cloudflare Worker + static assets (`wrangler.toml`, worker `imaji`)
-- Hapus background: BiRefNet lite 512 (studioludens/birefnet-lite-512, MIT, Copyright (c) 2024 ZhengPeng, (c) 2026 Studio Ludens V.O.F.) lewat Transformers.js, model diunduh sekali dari Hugging Face
+- Hapus background: ISNet general int8 (xrds/isnet-general-onnx-int8, turunan imgly/isnet-general-onnx, MIT, Copyright (c) imgly GmbH) lewat Transformers.js di Web Worker (`public/seg-worker.js`). Model ~42 MB diunduh sekali dari Hugging Face lalu disimpan cache browser
 - Vektor: VTracer (WASM, MIT), mode warna dan hitam-putih
 - Ekspor PDF: svg2pdf.js + jsPDF (MIT)
 - Pustaka di `/vendor/` diambil worker dari jsDelivr (versi dikunci di `src/worker.js`)
