@@ -173,13 +173,21 @@ function binarize(id, threshold) {
   return id;
 }
 
+// Mode warna: tepi setengah transparan dari hasil hapus background membawa sisa
+// warna latar dan jadi garis tipis di vektor, jadi alpha dibuat tegas (0 atau 255).
+function hardAlpha(id) {
+  const d = id.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255;
+  return id;
+}
+
 async function trace() {
   const id = ++runId;
   const bw = modeEl.value === "bw";
   const { width, height } = preview;
   const { id: imgData, k } = bw
     ? bwPixels()
-    : { id: preview.getContext("2d").getImageData(0, 0, width, height), k: 1 };
+    : { id: hardAlpha(preview.getContext("2d").getImageData(0, 0, width, height)), k: 1 };
   const values = Object.fromEntries(
     Object.entries(sliders).map(([k, el]) => [k, Number(el.value)]),
   );
