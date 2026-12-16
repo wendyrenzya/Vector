@@ -1,7 +1,8 @@
-// Hapus background di browser: BiRefNet lite (MIT) lewat Transformers.js.
-// Model (~115 MB fp16) diunduh sekali dari Hugging Face lalu disimpan cache browser.
+// Hapus background di browser: BiRefNet lite versi 512 (MIT) lewat Transformers.js.
+// Versi 1024 (onnx-community/BiRefNet_lite-ONNX) kehabisan memori di browser (std::bad_alloc).
+// Model (~98 MB fp16) diunduh sekali dari Hugging Face lalu disimpan cache browser.
 const TRANSFORMERS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
-const MODEL = "onnx-community/BiRefNet_lite-ONNX";
+const MODEL = "studioludens/birefnet-lite-512";
 
 let modelP;
 
@@ -47,7 +48,7 @@ export async function segment(source, onStatus) {
   const { width, height } = source;
   const img = RawImage.fromCanvas(source);
   const { pixel_values } = await processor(img);
-  const { output_image } = await model({ input_image: pixel_values });
-  const mask = await RawImage.fromTensor(output_image[0].sigmoid().mul(255).to("uint8")).resize(width, height);
+  const [logits] = Object.values(await model({ input_image: pixel_values }));
+  const mask = await RawImage.fromTensor(logits[0].sigmoid().mul(255).to("uint8")).resize(width, height);
   return mask.data;
 }
